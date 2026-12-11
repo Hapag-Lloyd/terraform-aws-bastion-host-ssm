@@ -1,4 +1,5 @@
 awsx
+bootcmd
 boto
 botocore
 cloudposse
@@ -7,5 +8,8 @@ hostnames
 kdbx
 keepass
 keygen
+mlkem
+postcondition
+sntrup
 venv
 xvda

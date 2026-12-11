@@ -7,6 +7,7 @@
 # establishes the port forwarding.
 #
 # Requirements:
+#   - an SSH client with hybrid ML-KEM/X25519 or SNTRUP761/X25519 key exchange
 #   - install the Session Manager Plugin before
 #   - AWS CLI credentials of the user able to connect to the bastion must be
 #     made available before (export AWS_ACCESS_KEY_ID, ...)
@@ -18,6 +19,19 @@
 #   - BASTION_HOST_NAME: The name of the bastion host.
 
 export AWS_DEFAULT_REGION="eu-central-1"
+
+supported_kex=$(ssh -Q kex) || exit 1
+supported_kex=${supported_kex//$'\r'/}
+kex=""
+for algorithm in mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com; do
+  if grep -Fxq "$algorithm" <<< "$supported_kex"; then
+    kex="${kex:+$kex,}$algorithm"
+  fi
+done
+if [ -z "$kex" ]; then
+  echo "Update your SSH client to a build with hybrid ML-KEM/X25519 or SNTRUP761/X25519 support." >&2
+  exit 1
+fi
 
 CWD=$(dirname "$0")
 BASTION_SERVICES_FILE="$CWD/bastion_services.json"
@@ -89,4 +103,8 @@ echo "Connection becomes ready in a couple of seconds ..."
 
 
 # connect via SSH and establish the port forwarding
-ssh "ec2-user@${instance_id}" -i "${TEMP_DIRECTORY}/bastion_key" -N -L "${port_forwarding}" -o "ServerAliveInterval=180" -o "ServerAliveCountMax=2" -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p"
+ssh -S none -o "KexAlgorithms=$kex" \
+  -i "${TEMP_DIRECTORY}/bastion_key" -N -L "${port_forwarding}" \
+  -o "ServerAliveInterval=180" -o "ServerAliveCountMax=2" -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" \
+  -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p" \
+  "ec2-user@${instance_id}"

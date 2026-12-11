@@ -103,11 +103,17 @@ variable "tags" {
 
 variable "ami_id" {
   type        = string
-  description = "The AMI ID to use for the bastion host. If not set a default AMI is used which is updated regularly"
+  description = "The bastion AMI ID. Defaults to a pinned Amazon Linux 2023 x86_64 image in eu-central-1."
 
-  # renovate: amiFilter=[{"Name":"owner-id","Values":["137112412989"]},{"Name":"name","Values":["amzn2-ami-hvm-*-x86_64-ebs"]},{"region":"eu-central-1"}]
-  # currentImageName=amzn2-ami-hvm-2.0.20250428.0-x86_64-ebs
-  default = "ami-0f6f47ec74a449428"
+  # renovate: amiFilter=[{"Name":"owner-id","Values":["137112412989"]},{"Name":"name","Values":["al2023-ami-2023*-kernel-6.18-x86_64"]},{"region":"eu-central-1"}]
+  # currentImageName=al2023-ami-2023.12.20261210.0-kernel-6.18-x86_64
+  default = "ami-07a7c6717ca46c04a"
+}
+
+variable "use_custom_ami" {
+  type        = bool
+  description = "Skip the stock AMI metadata check for a custom AL2023 image. Its SSH server must support ML-KEM and may also offer hybrid SNTRUP761."
+  default     = false
 }
 
 variable "log_group_retention_days" {

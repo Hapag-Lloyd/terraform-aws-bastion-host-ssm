@@ -1,0 +1,17 @@
+---
+bootcmd:
+  - |
+    set -eu
+    kex=mlkem768x25519-sha256
+    for algorithm in sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com; do
+      if /usr/sbin/sshd -G -f /dev/null -o "KexAlgorithms=$algorithm" >/dev/null 2>&1; then
+        kex="$kex,$algorithm"
+      fi
+    done
+    install -d /etc/systemd/system/sshd.service.d
+    cat > /etc/systemd/system/sshd.service.d/90-post-quantum.conf <<EOF
+    [Service]
+    ExecStart=
+    ExecStart=/usr/sbin/sshd -D -o KexAlgorithms=$kex \$OPTIONS
+    EOF
+    systemctl daemon-reload

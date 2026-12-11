@@ -2,11 +2,32 @@ data "aws_region" "this" {}
 
 data "aws_default_tags" "this" {}
 
+data "aws_ami" "post_quantum" {
+  count              = var.use_custom_ami ? 0 : 1
+  include_deprecated = true
+
+  filter {
+    name   = "image-id"
+    values = [var.ami_id]
+  }
+
+  lifecycle {
+    postcondition {
+      # AL2023 release 2023.12.20260803 introduced ML-KEM support with OpenSSH 9.9.
+      condition = self.image_owner_alias == "amazon" && try(
+        tonumber(regex("^al2023-ami-(minimal-)?2023\\.[0-9]+\\.([0-9]{8})\\.[0-9]+-kernel-", self.name)[1]) >= 20260803,
+        false
+      )
+      error_message = "Post-quantum SSH requires an Amazon Linux 2023 AMI from release 2023.12.20260803 or later. Set ami_id to a supported Amazon image, or set use_custom_ami for a compatible custom build."
+    }
+  }
+}
+
 resource "aws_ami_copy" "latest_amazon_linux" {
   name        = var.resource_names["prefix"]
   description = "Copy of ${var.ami_id}"
 
-  source_ami_id     = var.ami_id
+  source_ami_id     = var.use_custom_ami ? var.ami_id : data.aws_ami.post_quantum[0].id
   source_ami_region = data.aws_region.this.name
 
   encrypted  = true
@@ -97,6 +118,9 @@ resource "aws_launch_template" "this" {
 
   image_id      = aws_ami_copy.latest_amazon_linux.id
   instance_type = var.instance.type
+  user_data = base64encode(format(
+    "#cloud-config\n%s", file("${path.module}/cloud-init/post-quantum.yaml")
+  ))
 
   vpc_security_group_ids = [var.security_group_id]
 
