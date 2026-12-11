@@ -1,0 +1,13 @@
+#cloud-config
+---
+runcmd:
+  - |
+    set -eu
+    command -v update-crypto-policies >/dev/null || dnf -y install crypto-policies-scripts
+    policy=$(update-crypto-policies --show)
+    case ":$policy:" in
+      *:PQ:*) ;;
+      *) update-crypto-policies --set "$policy:PQ" ;;
+    esac
+    sshd -t
+    systemctl reload sshd

@@ -110,6 +110,12 @@ variable "ami_id" {
   default = "ami-0f6f47ec74a449428"
 }
 
+variable "enable_post_quantum_crypto_policy" {
+  type        = bool
+  description = "Enable the system-wide PQ crypto subpolicy on new Amazon Linux 2023 bastions."
+  default     = false
+}
+
 variable "log_group_retention_days" {
   type        = number
   description = "Number of days for the Cloudwatch Log-Group retention period"

@@ -56,6 +56,18 @@ module.bastion_host.aws_autoscaling_group.on_spot[0]
 - provide a script to connect to the bastion from your local machine
 - panic switch to enable the bastions or disable them immediately
 
+### Post-quantum SSH key exchange
+
+Set `enable_post_quantum_crypto_policy = true` and supply an Amazon Linux 2023 AMI from release
+`2023.12.20260803` or later. On first boot, the bastion adds the system-wide `PQ` subpolicy to its
+current crypto policy and reloads the SSH server. This enables hybrid ML-KEM/X25519 key exchange.
+The option defaults to `false`. If the AMI lacks `crypto-policies-scripts`, it needs access to its package repository at boot.
+
+After applying the module, replace existing instances through the Auto Scaling group. Verify each new bastion
+with a client that supports `ssh -o KexAlgorithms=mlkem768x25519-sha256`, using your usual SSM proxy,
+before requiring post-quantum key exchange on clients.
+See the [Amazon Linux crypto policy guide](https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html).
+
 ### Panic Switch
 
 Two lambda functions are provided. One to enable the bastion host, e.g. if you have to work at night and the bastion
@@ -288,6 +300,7 @@ way you can access the database, Redis cluster, ... directly from your localhost
 | <a name="input_ami_name_filter"></a> [ami\_name\_filter](#input\_ami\_name\_filter) | (Deprecated; set var.ami\_id instead; will be removed in v3.0.0) The search filter string for the bastion AMI. | `string` | `"amzn2-ami-hvm-*-x86_64-ebs"` | no |
 | <a name="input_bastion_access_tag_value"></a> [bastion\_access\_tag\_value](#input\_bastion\_access\_tag\_value) | Value added as tag 'bastion-access' of the launched EC2 instance to be used to restrict access to the machine vie IAM. | `string` | `"developer"` | no |
 | <a name="input_egress_open_tcp_ports"></a> [egress\_open\_tcp\_ports](#input\_egress\_open\_tcp\_ports) | The list of TCP ports to open for outgoing traffic. | `list(number)` | n/a | yes |
+| <a name="input_enable_post_quantum_crypto_policy"></a> [enable\_post\_quantum\_crypto\_policy](#input\_enable\_post\_quantum\_crypto\_policy) | Enable the system-wide PQ crypto subpolicy on new Amazon Linux 2023 bastions. | `bool` | `false` | no |
 | <a name="input_iam_role_path"></a> [iam\_role\_path](#input\_iam\_role\_path) | Role path for the created bastion instance profile. Must end with '/'. Not used if instance["profile\_name"] is set. | `string` | `"/"` | no |
 | <a name="input_iam_user_arns"></a> [iam\_user\_arns](#input\_iam\_user\_arns) | ARNs of the user who are allowed to assume the role giving access to the bastion host. Not used if instance["profile\_name"] is set. | `list(string)` | n/a | yes |
 | <a name="input_instance"></a> [instance](#input\_instance) | Defines the basic parameters for the EC2 instance used as Bastion host | <pre>object({<br>    type              = string # EC2 instance type<br>    desired_capacity  = number # number of EC2 instances to run<br>    root_volume_size  = number # in GB<br>    enable_monitoring = bool<br>    enable_spot       = bool<br>    profile_name      = string<br>  })</pre> | <pre>{<br>  "desired_capacity": 1,<br>  "enable_monitoring": false,<br>  "enable_spot": false,<br>  "profile_name": "",<br>  "root_volume_size": 8,<br>  "type": "t3.nano"<br>}</pre> | no |
