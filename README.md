@@ -16,8 +16,18 @@ Check the `examples` directory for the module usage.
 
 The default `ami_id` now points to a pinned Amazon Linux 2023 x86_64 image in `eu-central-1`.
 If you use the module default, applying the upgrade updates the launch template for future bastions.
-Upgrade SSH clients to support ML-KEM before rolling the Auto Scaling group. Verify SSH through SSM on each replacement.
-If you set `ami_id` explicitly, your chosen image takes precedence. For other regions, supply a regional AMI ID.
+If you set `ami_id` explicitly, Terraform checks that the image is Amazon-published AL2023 release
+`2023.12.20260803` or later. An AL2 or older stock AMI fails that check. For other regions, supply a regional AMI ID.
+For a compatible custom AL2023 build, `use_custom_ami = true` skips the publisher and release check.
+The same SSH restrictions apply.
+
+**Check client compatibility before rolling the Auto Scaling group.** Run `ssh -Q kex` on each workstation
+and CI runner that connects to the bastion. It must list at least one of the following names supported by the stock image:
+
+- `mlkem768x25519-sha256` (ML-KEM/X25519)
+- `sntrup761x25519-sha512` or `sntrup761x25519-sha512@openssh.com` (SNTRUP761/X25519)
+
+If none appears, upgrade that SSH client before replacing instances. Verify SSH through SSM on each replacement.
 
 ## Cost Estimation (for version 2.4.0)
 
@@ -65,9 +75,10 @@ module.bastion_host.aws_autoscaling_group.on_spot[0]
 
 ### Post-Quantum SSH Key Exchange
 
-All bastions require the hybrid SSH key exchange `mlkem768x25519-sha256`. Check the client with
-`ssh -Q kex` before connecting. On AL2023, cloud-init configures the SSH service before its first
-start. The daemon accepts only this algorithm on every connection, including direct shells and tunnels.
+All bastions require hybrid post-quantum SSH key exchange for direct shells and tunnels. On AL2023,
+cloud-init configures the SSH service before its first start. The server offers ML-KEM/X25519 and
+the SNTRUP761/X25519 names its OpenSSH build supports. The connection script prefers ML-KEM and
+offers only the supported hybrid algorithms. See [OpenSSH's post-quantum guidance](https://www.openssh.org/pq.html).
 
 The default image supports ML-KEM. For another stock image, select Amazon Linux 2023 release
 `2023.12.20260803` or later. Terraform checks its publisher and release when the image ID is known.
@@ -206,7 +217,9 @@ ssh_public_key=$(cat bastion_key.pub)
 aws ec2-instance-connect send-ssh-public-key --instance-id "${instance_id}" --availability-zone "${az}" \
       --instance-os-user ec2-user --ssh-public-key "${ssh_public_key}"
 
-ssh -S none -o KexAlgorithms=mlkem768x25519-sha256 -i bastion_key -N -L "12345:my.cloud.http:80" \
+# Choose a shared hybrid algorithm from the compatibility list above.
+kex=mlkem768x25519-sha256
+ssh -S none -o "KexAlgorithms=$kex" -i bastion_key -N -L "12345:my.cloud.http:80" \
     -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" \
     -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p" \
     "ec2-user@${instance_id}"
@@ -316,7 +329,7 @@ way you can access the database, Redis cluster, ... directly from your localhost
 | <a name="input_schedule"></a> [schedule](#input\_schedule) | Defines when to start and stop the instances. Use 'start' and 'stop' with a cron expression and add the 'time\_zone'. | <pre>object({<br>    start     = string<br>    stop      = string<br>    time_zone = string<br>  })</pre> | `null` | no |
 | <a name="input_subnet_ids"></a> [subnet\_ids](#input\_subnet\_ids) | The subnets to place the bastion in. | `list(string)` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | A list of tags to add to all resources. | `map(string)` | `{}` | no |
-| <a name="input_use_custom_ami"></a> [use\_custom\_ami](#input\_use\_custom\_ami) | Skip the stock AMI metadata check for a custom AL2023 image. The image must support the same mandatory ML-KEM SSH key exchange. | `bool` | `false` | no |
+| <a name="input_use_custom_ami"></a> [use\_custom\_ami](#input\_use\_custom\_ami) | Skip the stock AMI metadata check for a custom AL2023 image. Its SSH server must support ML-KEM and may also offer hybrid SNTRUP761. | `bool` | `false` | no |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | The bastion host resides in this VPC. | `string` | n/a | yes |
 
 ## Outputs

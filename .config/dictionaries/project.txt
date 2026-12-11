@@ -10,5 +10,6 @@ keepass
 keygen
 mlkem
 postcondition
+sntrup
 venv
 xvda

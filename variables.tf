@@ -112,7 +112,7 @@ variable "ami_id" {
 
 variable "use_custom_ami" {
   type        = bool
-  description = "Skip the stock AMI metadata check for a custom AL2023 image. The image must support the same mandatory ML-KEM SSH key exchange."
+  description = "Skip the stock AMI metadata check for a custom AL2023 image. Its SSH server must support ML-KEM and may also offer hybrid SNTRUP761."
   default     = false
 }
 
