@@ -12,6 +12,13 @@ can be realized by the user by creating multiple connections to the bastion host
 
 Check the `examples` directory for the module usage.
 
+## Migrating from the Amazon Linux 2 Default
+
+The default `ami_id` now points to a pinned Amazon Linux 2023 x86_64 image in `eu-central-1`.
+If you use the module default, applying the upgrade updates the launch template for future bastions.
+Roll the Auto Scaling group to migrate running instances and verify SSH access through SSM.
+If you set `ami_id` explicitly, your chosen image takes precedence. For other regions, supply a regional AMI ID.
+
 ## Cost Estimation (for version 2.4.0)
 
 ```text
@@ -58,8 +65,9 @@ module.bastion_host.aws_autoscaling_group.on_spot[0]
 
 ### Post-Quantum SSH Key Exchange
 
-Set `enable_post_quantum_crypto_policy = true` and supply an Amazon Linux 2023 AMI from release
-`2023.12.20260803` or later. Terraform checks the source AMI's publisher and release when the ID is known.
+Set `enable_post_quantum_crypto_policy = true` to enable the policy on the default image.
+If you override `ami_id`, select Amazon Linux 2023 release `2023.12.20260803` or later.
+Terraform checks the source AMI's publisher and release when the ID is known.
 For a compatible custom build, also set `post_quantum_custom_ami = true` to skip this metadata check.
 
 On first boot, the bastion checks the OS, adds the system-wide `PQ` subpolicy to its current crypto
@@ -301,8 +309,7 @@ way you can access the database, Redis cluster, ... directly from your localhost
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_ami_id"></a> [ami\_id](#input\_ami\_id) | The AMI ID to use for the bastion host. If not set, the latest AMI matching the ami\_name\_filter will be used. | `string` | `null` | no |
-| <a name="input_ami_name_filter"></a> [ami\_name\_filter](#input\_ami\_name\_filter) | (Deprecated; set var.ami\_id instead; will be removed in v3.0.0) The search filter string for the bastion AMI. | `string` | `"amzn2-ami-hvm-*-x86_64-ebs"` | no |
+| <a name="input_ami_id"></a> [ami\_id](#input\_ami\_id) | The bastion AMI ID. Defaults to a pinned Amazon Linux 2023 x86_64 image in eu-central-1. | `string` | [Current AMI ID](variables.tf#L104) | no |
 | <a name="input_bastion_access_tag_value"></a> [bastion\_access\_tag\_value](#input\_bastion\_access\_tag\_value) | Value added as tag 'bastion-access' of the launched EC2 instance to be used to restrict access to the machine vie IAM. | `string` | `"developer"` | no |
 | <a name="input_egress_open_tcp_ports"></a> [egress\_open\_tcp\_ports](#input\_egress\_open\_tcp\_ports) | The list of TCP ports to open for outgoing traffic. | `list(number)` | n/a | yes |
 | <a name="input_enable_post_quantum_crypto_policy"></a> [enable\_post\_quantum\_crypto\_policy](#input\_enable\_post\_quantum\_crypto\_policy) | Enable the system-wide PQ crypto subpolicy on new bastions. Requires Amazon Linux 2023 release 2023.12.20260803 or later. | `bool` | `false` | no |

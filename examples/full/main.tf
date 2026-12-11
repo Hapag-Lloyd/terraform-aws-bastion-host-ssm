@@ -8,7 +8,7 @@ data "aws_ami" "latest_amazon_linux" {
 
   filter {
     name   = "name"
-    values = ["amzn2-ami-hvm-*-x86_64-ebs"]
+    values = ["al2023-ami-2023*-kernel-6.18-x86_64"]
   }
 }
 
@@ -56,7 +56,8 @@ module "bastion_host" {
     profile_name      = "AmazonSSMRoleForInstancesQuickSetup"
   }
 
-  ami_id = data.aws_ami.latest_amazon_linux.id
+  ami_id                            = data.aws_ami.latest_amazon_linux.id
+  enable_post_quantum_crypto_policy = true
 
   resource_names = {
     prefix    = local.resource_prefix
