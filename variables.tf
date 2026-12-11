@@ -110,15 +110,9 @@ variable "ami_id" {
   default = "ami-07a7c6717ca46c04a"
 }
 
-variable "enable_post_quantum_crypto_policy" {
+variable "use_custom_ami" {
   type        = bool
-  description = "Enable the system-wide PQ crypto subpolicy on new bastions. Requires Amazon Linux 2023 release 2023.12.20260803 or later."
-  default     = false
-}
-
-variable "post_quantum_custom_ami" {
-  type        = bool
-  description = "Use a compatible custom AL2023 image with the PQ policy. Skip the Amazon AMI owner and release checks and validate SSH support at boot."
+  description = "Skip the stock AMI metadata check for a custom AL2023 image. The image must support the same mandatory ML-KEM SSH key exchange."
   default     = false
 }
 

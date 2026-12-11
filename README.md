@@ -16,7 +16,7 @@ Check the `examples` directory for the module usage.
 
 The default `ami_id` now points to a pinned Amazon Linux 2023 x86_64 image in `eu-central-1`.
 If you use the module default, applying the upgrade updates the launch template for future bastions.
-Roll the Auto Scaling group to migrate running instances and verify SSH access through SSM.
+Upgrade SSH clients to support ML-KEM before rolling the Auto Scaling group. Verify SSH through SSM on each replacement.
 If you set `ami_id` explicitly, your chosen image takes precedence. For other regions, supply a regional AMI ID.
 
 ## Cost Estimation (for version 2.4.0)
@@ -65,21 +65,15 @@ module.bastion_host.aws_autoscaling_group.on_spot[0]
 
 ### Post-Quantum SSH Key Exchange
 
-Set `enable_post_quantum_crypto_policy = true` to enable the policy on the default image.
-If you override `ami_id`, select Amazon Linux 2023 release `2023.12.20260803` or later.
-Terraform checks the source AMI's publisher and release when the ID is known.
-For a compatible custom build, also set `post_quantum_custom_ami = true` to skip this metadata check.
+All bastions require the hybrid SSH key exchange `mlkem768x25519-sha256`. Check the client with
+`ssh -Q kex` before connecting. On AL2023, cloud-init configures the SSH service before its first
+start. The daemon accepts only this algorithm on every connection, including direct shells and tunnels.
 
-On first boot, the bastion checks the OS, adds the system-wide `PQ` subpolicy to its current crypto
-policy, verifies that SSH offers hybrid ML-KEM/X25519 key exchange, and reloads the SSH server.
-If activation fails after a policy change, the bootstrap restores the previous policy.
-Inspect `cloud-init status --long` and `/var/log/cloud-init-output.log` for boot failures.
-The option defaults to `false`. If the AMI lacks `crypto-policies-scripts`, it needs access to its package repository at boot.
-
-After applying the module, replace existing instances through the Auto Scaling group. Verify each new bastion
-with a client that supports `ssh -o KexAlgorithms=mlkem768x25519-sha256`, using your usual SSM proxy,
-before requiring post-quantum key exchange on clients.
-See the [Amazon Linux crypto policy guide](https://docs.aws.amazon.com/linux/al2023/ug/crypto-policies-pq.html).
+The default image supports ML-KEM. For another stock image, select Amazon Linux 2023 release
+`2023.12.20260803` or later. Terraform checks its publisher and release when the image ID is known.
+For a custom AL2023 build, set `use_custom_ami = true` to skip this metadata check. The image must
+retain the AL2023 cloud-init boot ordering and `sshd.service` and provide an OpenSSH server with ML-KEM
+support. The module configures the same SSH restriction on custom images.
 
 ### Panic Switch
 
@@ -212,7 +206,7 @@ ssh_public_key=$(cat bastion_key.pub)
 aws ec2-instance-connect send-ssh-public-key --instance-id "${instance_id}" --availability-zone "${az}" \
       --instance-os-user ec2-user --ssh-public-key "${ssh_public_key}"
 
-ssh "ec2-user@${instance_id}" -i bastion_key -N -L "12345:my.cloud.http:80" -o "UserKnownHostsFile=/dev/null" \
+ssh -S none -o KexAlgorithms=mlkem768x25519-sha256 "ec2-user@${instance_id}" -i bastion_key -N -L "12345:my.cloud.http:80" -o "UserKnownHostsFile=/dev/null" \
     -o "StrictHostKeyChecking=no" -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession \
       --parameters portNumber=%p"
 
@@ -312,17 +306,16 @@ way you can access the database, Redis cluster, ... directly from your localhost
 | <a name="input_ami_id"></a> [ami\_id](#input\_ami\_id) | The bastion AMI ID. Defaults to a pinned Amazon Linux 2023 x86_64 image in eu-central-1. | `string` | [Current AMI ID](variables.tf#L104) | no |
 | <a name="input_bastion_access_tag_value"></a> [bastion\_access\_tag\_value](#input\_bastion\_access\_tag\_value) | Value added as tag 'bastion-access' of the launched EC2 instance to be used to restrict access to the machine vie IAM. | `string` | `"developer"` | no |
 | <a name="input_egress_open_tcp_ports"></a> [egress\_open\_tcp\_ports](#input\_egress\_open\_tcp\_ports) | The list of TCP ports to open for outgoing traffic. | `list(number)` | n/a | yes |
-| <a name="input_enable_post_quantum_crypto_policy"></a> [enable\_post\_quantum\_crypto\_policy](#input\_enable\_post\_quantum\_crypto\_policy) | Enable the system-wide PQ crypto subpolicy on new bastions. Requires Amazon Linux 2023 release 2023.12.20260803 or later. | `bool` | `false` | no |
 | <a name="input_iam_role_path"></a> [iam\_role\_path](#input\_iam\_role\_path) | Role path for the created bastion instance profile. Must end with '/'. Not used if instance["profile\_name"] is set. | `string` | `"/"` | no |
 | <a name="input_iam_user_arns"></a> [iam\_user\_arns](#input\_iam\_user\_arns) | ARNs of the user who are allowed to assume the role giving access to the bastion host. Not used if instance["profile\_name"] is set. | `list(string)` | n/a | yes |
 | <a name="input_instance"></a> [instance](#input\_instance) | Defines the basic parameters for the EC2 instance used as Bastion host | <pre>object({<br>    type              = string # EC2 instance type<br>    desired_capacity  = number # number of EC2 instances to run<br>    root_volume_size  = number # in GB<br>    enable_monitoring = bool<br>    enable_spot       = bool<br>    profile_name      = string<br>  })</pre> | <pre>{<br>  "desired_capacity": 1,<br>  "enable_monitoring": false,<br>  "enable_spot": false,<br>  "profile_name": "",<br>  "root_volume_size": 8,<br>  "type": "t3.nano"<br>}</pre> | no |
 | <a name="input_instances_distribution"></a> [instances\_distribution](#input\_instances\_distribution) | Defines the parameters for mixed instances policy auto scaling | <pre>object({<br>    on_demand_base_capacity                  = number # absolute minimum amount of on_demand instances<br>    on_demand_percentage_above_base_capacity = number # percentage split between on-demand and Spot instances<br>    spot_allocation_strategy                 = string<br>  })</pre> | <pre>{<br>  "on_demand_base_capacity": 0,<br>  "on_demand_percentage_above_base_capacity": 0,<br>  "spot_allocation_strategy": "lowest-price"<br>}</pre> | no |
 | <a name="input_kms_key_arn"></a> [kms\_key\_arn](#input\_kms\_key\_arn) | The ARN of the KMS key used to encrypt the resources. | `string` | `null` | no |
-| <a name="input_post_quantum_custom_ami"></a> [post\_quantum\_custom\_ami](#input\_post\_quantum\_custom\_ami) | Use a compatible custom AL2023 image with the PQ policy. Skip the Amazon AMI owner and release checks and validate SSH support at boot. | `bool` | `false` | no |
 | <a name="input_resource_names"></a> [resource\_names](#input\_resource\_names) | Settings for generating resource names. Set the prefix and the separator according to your company style guide. | <pre>object({<br>    prefix    = string<br>    separator = string<br>  })</pre> | <pre>{<br>  "prefix": "bastion",<br>  "separator": "-"<br>}</pre> | no |
 | <a name="input_schedule"></a> [schedule](#input\_schedule) | Defines when to start and stop the instances. Use 'start' and 'stop' with a cron expression and add the 'time\_zone'. | <pre>object({<br>    start     = string<br>    stop      = string<br>    time_zone = string<br>  })</pre> | `null` | no |
 | <a name="input_subnet_ids"></a> [subnet\_ids](#input\_subnet\_ids) | The subnets to place the bastion in. | `list(string)` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | A list of tags to add to all resources. | `map(string)` | `{}` | no |
+| <a name="input_use_custom_ami"></a> [use\_custom\_ami](#input\_use\_custom\_ami) | Skip the stock AMI metadata check for a custom AL2023 image. The image must support the same mandatory ML-KEM SSH key exchange. | `bool` | `false` | no |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | The bastion host resides in this VPC. | `string` | n/a | yes |
 
 ## Outputs

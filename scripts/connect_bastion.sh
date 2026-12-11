@@ -7,6 +7,7 @@
 # establishes the port forwarding.
 #
 # Requirements:
+#   - an SSH client with mlkem768x25519-sha256 key exchange
 #   - install the Session Manager Plugin before
 #   - AWS CLI credentials of the user able to connect to the bastion must be
 #     made available before (export AWS_ACCESS_KEY_ID, ...)
@@ -89,4 +90,8 @@ echo "Connection becomes ready in a couple of seconds ..."
 
 
 # connect via SSH and establish the port forwarding
-ssh "ec2-user@${instance_id}" -i "${TEMP_DIRECTORY}/bastion_key" -N -L "${port_forwarding}" -o "ServerAliveInterval=180" -o "ServerAliveCountMax=2" -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p"
+ssh -S none -o KexAlgorithms=mlkem768x25519-sha256 \
+  -i "${TEMP_DIRECTORY}/bastion_key" -N -L "${port_forwarding}" \
+  -o "ServerAliveInterval=180" -o "ServerAliveCountMax=2" -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" \
+  -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p" \
+  "ec2-user@${instance_id}"

@@ -56,8 +56,7 @@ module "bastion_host" {
     profile_name      = "AmazonSSMRoleForInstancesQuickSetup"
   }
 
-  ami_id                            = data.aws_ami.latest_amazon_linux.id
-  enable_post_quantum_crypto_policy = true
+  ami_id = data.aws_ami.latest_amazon_linux.id
 
   resource_names = {
     prefix    = local.resource_prefix

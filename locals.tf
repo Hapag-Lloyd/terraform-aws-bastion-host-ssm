@@ -1,6 +1,4 @@
 locals {
-  verify_post_quantum_ami = var.enable_post_quantum_crypto_policy && !var.post_quantum_custom_ami
-
   # remove port 443. We add it by default as needed for SSM communication
   clean_egress_open_tcp_ports    = compact([for x in var.egress_open_tcp_ports : x == 443 ? "" : x])
   resource_prefix_with_separator = "${var.resource_names["prefix"]}${var.resource_names["separator"]}"
