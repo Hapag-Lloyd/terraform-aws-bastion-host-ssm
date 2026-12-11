@@ -97,7 +97,9 @@ resource "aws_launch_template" "this" {
 
   image_id      = aws_ami_copy.latest_amazon_linux.id
   instance_type = var.instance.type
-  user_data     = var.enable_post_quantum_crypto_policy ? filebase64("${path.module}/cloud-init/post-quantum.yaml") : null
+  user_data = var.enable_post_quantum_crypto_policy ? base64encode(format(
+    "#cloud-config\n%s", file("${path.module}/cloud-init/post-quantum.yaml")
+  )) : null
 
   vpc_security_group_ids = [var.security_group_id]
 
