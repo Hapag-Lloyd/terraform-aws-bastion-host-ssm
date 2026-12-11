@@ -7,8 +7,11 @@ esac
 hostnames
 kdbx
 keepass
+kexalgorithms
 keygen
 mlkem
+pmod
+postcondition
 runcmd
 venv
 xvda

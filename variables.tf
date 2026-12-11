@@ -112,7 +112,13 @@ variable "ami_id" {
 
 variable "enable_post_quantum_crypto_policy" {
   type        = bool
-  description = "Enable the system-wide PQ crypto subpolicy on new Amazon Linux 2023 bastions."
+  description = "Enable the system-wide PQ crypto subpolicy on new bastions. Requires Amazon Linux 2023 release 2023.12.20260803 or later."
+  default     = false
+}
+
+variable "post_quantum_custom_ami" {
+  type        = bool
+  description = "Use a compatible custom AL2023 image with the PQ policy. Skip the Amazon AMI owner and release checks and validate SSH support at boot."
   default     = false
 }
 

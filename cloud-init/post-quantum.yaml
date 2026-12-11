@@ -2,11 +2,40 @@
 runcmd:
   - |
     set -eu
+    . /etc/os-release
+    if [ "$ID:$VERSION_ID" != "amzn:2023" ]; then
+      echo "Post-quantum SSH requires Amazon Linux 2023." >&2
+      exit 1
+    fi
     command -v update-crypto-policies >/dev/null || dnf -y install crypto-policies-scripts
+    if [ ! -r /usr/share/crypto-policies/policies/modules/PQ.pmod ]; then
+      echo "This AMI lacks the PQ crypto subpolicy." >&2
+      exit 1
+    fi
     policy=$(update-crypto-policies --show)
+    verify_ssh() {
+      config=$(sshd -T) || return 1
+      if ! printf '%s\n' "$config" | grep -Eq '^kexalgorithms ([^,]+,)*mlkem768x25519-sha256(,|$)'; then
+        echo "The SSH server must offer mlkem768x25519-sha256." >&2
+        return 1
+      fi
+    }
+
+    restore_policy() {
+      echo "Failed to activate post-quantum SSH. Restoring $policy." >&2
+      update-crypto-policies --no-reload --set "$policy"
+    }
+
     case ":$policy:" in
-      *:PQ:*) ;;
-      *) update-crypto-policies --set "$policy:PQ" ;;
+      *:PQ:*) verify_ssh; exit 0 ;;
     esac
-    sshd -t
-    systemctl reload sshd
+    if ! update-crypto-policies --no-reload --set "$policy:PQ" || ! verify_ssh; then
+      restore_policy
+      exit 1
+    fi
+    if ! systemctl reload sshd; then
+      restore_policy
+      sshd -t
+      systemctl restart sshd
+      exit 1
+    fi

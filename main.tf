@@ -2,11 +2,32 @@ data "aws_region" "this" {}
 
 data "aws_default_tags" "this" {}
 
+data "aws_ami" "post_quantum" {
+  count              = local.verify_post_quantum_ami ? 1 : 0
+  include_deprecated = true
+
+  filter {
+    name   = "image-id"
+    values = [var.ami_id]
+  }
+
+  lifecycle {
+    postcondition {
+      # AL2023 added OpenSSH 9.9 and its PQ policy in the 2023.12.20260803 release.
+      condition = self.image_owner_alias == "amazon" && try(
+        tonumber(regex("^al2023-ami-(minimal-)?2023\\.[0-9]+\\.([0-9]{8})\\.[0-9]+-kernel-", self.name)[1]) >= 20260803,
+        false
+      )
+      error_message = "Post-quantum SSH requires an Amazon Linux 2023 AMI from release 2023.12.20260803 or later. Set ami_id to a supported Amazon image, or set post_quantum_custom_ami for a compatible custom build."
+    }
+  }
+}
+
 resource "aws_ami_copy" "latest_amazon_linux" {
   name        = var.resource_names["prefix"]
   description = "Copy of ${var.ami_id}"
 
-  source_ami_id     = var.ami_id
+  source_ami_id     = local.verify_post_quantum_ami ? data.aws_ami.post_quantum[0].id : var.ami_id
   source_ami_region = data.aws_region.this.name
 
   encrypted  = true
