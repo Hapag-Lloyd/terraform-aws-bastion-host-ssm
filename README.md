@@ -206,9 +206,10 @@ ssh_public_key=$(cat bastion_key.pub)
 aws ec2-instance-connect send-ssh-public-key --instance-id "${instance_id}" --availability-zone "${az}" \
       --instance-os-user ec2-user --ssh-public-key "${ssh_public_key}"
 
-ssh -S none -o KexAlgorithms=mlkem768x25519-sha256 "ec2-user@${instance_id}" -i bastion_key -N -L "12345:my.cloud.http:80" -o "UserKnownHostsFile=/dev/null" \
-    -o "StrictHostKeyChecking=no" -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession \
-      --parameters portNumber=%p"
+ssh -S none -o KexAlgorithms=mlkem768x25519-sha256 -i bastion_key -N -L "12345:my.cloud.http:80" \
+    -o "UserKnownHostsFile=/dev/null" -o "StrictHostKeyChecking=no" \
+    -o ProxyCommand="aws ssm start-session --target %h --document AWS-StartSSHSession --parameters portNumber=%p" \
+    "ec2-user@${instance_id}"
 
 curl http://localhost:12345/
 ```
